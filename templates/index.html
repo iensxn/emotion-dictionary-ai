@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>情緒字典</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.9/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const EmotionDictionary = () => {
+      const [emotionInput, setEmotionInput] = useState('');
+      const [filteredWords, setFilteredWords] = useState([]);
+      const [isGenerating, setIsGenerating] = useState(false);
+
+      useEffect(() => {
+        handleSearch(false);
+      }, []);
+
+      const handleSearch = async (forceGemini = false) => {
+        if (forceGemini && !emotionInput.trim()) {
+          alert('請先輸入情緒詞彙才能使用 AI 生成！');
+          return;
+        }
+
+        setIsGenerating(forceGemini);
+        setFilteredWords([]);
+
+        try {
+          const response = await fetch('/search_emotion', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ emotionInput, force_gemini: forceGemini }),
+          });
+          const data = await response.json();
+          if (response.ok) {
+            setFilteredWords(data);
+          } else {
+            console.error('後端錯誤:', data.error);
+            setFilteredWords([]);
+            alert('操作失敗: ' + (data.error || '未知錯誤'));
+          }
+        } catch (error) {
+          console.error('發送請求失敗:', error);
+          setFilteredWords([]);
+          alert('發送請求失敗，請檢查網路。');
+        } finally {
+          setIsGenerating(false);
+        }
+      };
+
+      const handleKeyPress = (e) => {
+        if (e.key === 'Enter') {
+          handleSearch(false);
+        }
+      };
+
+      const resetInput = () => {
+        setEmotionInput('');
+        handleSearch(false);
+      };
+
+      const handleLogout = async () => {
+        try {
+            const response = await fetch('/api/logout', { method: 'GET' });
+            if (response.ok) {
+                window.location.href = '/login';
+            } else {
+                console.error('登出失敗');
+            }
+        } catch (error) {
+            console.error('登出請求錯誤:', error);
+        }
+      };
+
+      // 新增導航到判斷頁面的函數
+      const navigateToQuiz = () => {
+        window.location.href = '/quiz';
+      };
+
+      return (
+        <div className="container mx-auto p-4 max-w-3xl">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold">情緒字典</h1>
+            <div className="flex space-x-2"> {/* 使用 flex 容器來並排放置按鈕 */}
+                <button onClick={navigateToQuiz} className="bg-indigo-500 text-white p-2 rounded">
+                  情緒判斷
+                </button>
+                <button onClick={handleLogout} className="bg-red-500 text-white p-2 rounded">
+                  登出
+                </button>
+            </div>
+          </div>
+          {/* 輸入區域 */}
+          <div className="bg-white p-6 rounded shadow-md mb-6">
+            <div className="grid grid-cols-1 gap-4">
+              <input
+                type="text"
+                placeholder="輸入情緒或詞彙（例如：快樂、高興）"
+                value={emotionInput}
+                onChange={(e) => setEmotionInput(e.target.value)}
+                onKeyPress={handleKeyPress}
+                className="border p-2 rounded w-full"
+              />
+            </div>
+            <div className="flex justify-end mt-4">
+              <button
+                onClick={resetInput}
+                className="mr-2 bg-gray-300 text-black p-2 rounded"
+              >
+                重置
+              </button>
+              <button
+                onClick={() => handleSearch(false)}
+                className="bg-blue-500 text-white p-2 rounded"
+              >
+                搜索
+              </button>
+              <button
+                onClick={() => handleSearch(true)}
+                disabled={isGenerating}
+                className={`ml-2 p-2 rounded ${isGenerating ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-500 text-white'}`}
+              >
+                {isGenerating ? 'AI 生成中...' : 'AI 生成回答'}
+              </button>
+            </div>
+          </div>
+
+          {/* 結果表格 */}
+          <table className="w-full border-collapse bg-white shadow-md rounded">
+            <thead>
+              <tr className="bg-gray-200">
+                <th className="border p-2">詞彙</th> {/* 詞彙 */}
+                <th className="border p-2">情緒</th> {/* 情緒 */}
+              </tr>
+            </thead>
+            <tbody>
+              {filteredWords.length > 0 ? (
+                filteredWords.map((item, index) => (
+                  <tr key={item.id || index}>
+                    <td className="border p-2">{item.sub_word}</td> {/* 顯示 sub_word */}
+                    <td className="border p-2">{item.main_emotion || "未分類"}</td> {/* 顯示 main_emotion，如果為空則顯示「未分類」 */}
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="2" className="border p-2 text-center">
+                    無匹配詞彙
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<EmotionDictionary />);
+  </script>
+</body>
+</html>

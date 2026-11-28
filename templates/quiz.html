@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>情緒判斷小測驗</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.9/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const QuizPage = () => {
+      const [currentWord, setCurrentWord] = useState('');
+      const [userEmotion, setUserEmotion] = useState('');
+      const [message, setMessage] = useState('');
+
+      useEffect(() => {
+        fetchRandomWord();
+      }, []);
+
+      const fetchRandomWord = async () => {
+        setMessage(''); // 清空提示訊息
+        setUserEmotion(''); // 清空輸入框
+        try {
+          const response = await fetch('/get_random_word');
+          const data = await response.json();
+          if (response.ok) {
+            if (data.sub_word) {
+              setCurrentWord(data.sub_word);
+            } else {
+              setCurrentWord('');
+              setMessage(data.message || '沒有更多詞彙需要判斷了！');
+            }
+          } else {
+            setMessage('獲取詞彙失敗: ' + (data.error || '未知錯誤'));
+            console.error('獲取詞彙失敗:', data.error);
+          }
+        } catch (error) {
+          setMessage('獲取詞彙請求失敗，請檢查網路。');
+          console.error('獲取詞彙請求失敗:', error);
+        }
+      };
+
+      const handleSubmit = async () => {
+        if (!currentWord || !userEmotion.trim()) {
+          setMessage('請輸入情緒！');
+          return;
+        }
+
+        try {
+          const response = await fetch('/submit_judgment', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ sub_word: currentWord, main_emotion: userEmotion.trim() }),
+          });
+          const data = await response.json();
+          if (response.ok) {
+            setMessage(data.message);
+            // 提交成功後，自動獲取下一題
+            fetchRandomWord();
+          } else {
+            setMessage('提交失敗: ' + (data.error || '未知錯誤'));
+            console.error('提交失敗:', data.error);
+          }
+        } catch (error) {
+          setMessage('提交請求失敗，請檢查網路。');
+          console.error('提交請求失敗:', error);
+        }
+      };
+
+      const handleKeyPress = (e) => {
+        if (e.key === 'Enter') {
+          handleSubmit();
+        }
+      };
+
+      const navigateToDictionary = () => {
+        window.location.href = '/dictionary';
+      };
+
+      return (
+        <div className="container mx-auto p-4 max-w-xl">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold">情緒判斷小測驗</h1>
+            <button onClick={navigateToDictionary} className="bg-purple-500 text-white p-2 rounded">
+              回情緒字典
+            </button>
+          </div>
+
+          <div className="bg-white p-6 rounded shadow-md mb-6 text-center">
+            {currentWord ? (
+              <>
+                <p className="text-2xl mb-4">請判斷這個詞彙的情緒：</p>
+                <p className="text-5xl font-bold text-blue-600 mb-6">{currentWord}</p>
+                <input
+                  type="text"
+                  placeholder="輸入情緒 (例如：快樂)"
+                  value={userEmotion}
+                  onChange={(e) => setUserEmotion(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  className="border p-2 rounded w-full mb-4 text-center text-lg"
+                />
+                <button
+                  onClick={handleSubmit}
+                  className="bg-green-500 text-white p-3 rounded mr-2"
+                >
+                  提交判斷
+                </button>
+                <button
+                  onClick={fetchRandomWord}
+                  className="bg-gray-500 text-white p-3 rounded"
+                >
+                  下一題 (跳過)
+                </button>
+              </>
+            ) : (
+              <p className="text-xl text-gray-600">{message || '載入中...'}</p>
+            )}
+            
+            {message && (
+              <p className="mt-4 text-sm text-red-500">{message}</p>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<QuizPage />);
+  </script>
+</body>
+</html>

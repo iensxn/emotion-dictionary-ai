@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>情緒字典 - 註冊</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.23.9/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+
+    const RegisterPage = () => {
+      const [username, setUsername] = useState('');
+      const [password, setPassword] = useState('');
+      const [confirmPassword, setConfirmPassword] = useState('');
+      const [registerError, setRegisterError] = useState('');
+      const [registerSuccess, setRegisterSuccess] = useState(false);
+
+      const handleRegister = async (e) => {
+        e.preventDefault();
+        setRegisterError('');
+        setRegisterSuccess(false);
+
+        if (password !== confirmPassword) {
+          setRegisterError('密碼與確認密碼不匹配！');
+          return;
+        }
+
+        try {
+          const response = await fetch('/api/register', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ username, password }),
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            setRegisterSuccess(true);
+            // alert('註冊成功！請登入。'); // 可以選擇移除這個 alert
+            window.location.href = '/dictionary'; // 註冊成功後直接導向情緒字典主頁
+          } else {
+            setRegisterError(data.error || '註冊失敗，請稍後再試。');
+          }
+        } catch (error) {
+          console.error('註冊請求失敗:', error);
+          setRegisterError('網路錯誤，請檢查您的連線。');
+        }
+      };
+
+      return (
+        <div className="container mx-auto p-4 max-w-md">
+          <h1 className="text-3xl font-bold mb-6 text-center">情緒字典 - 註冊</h1>
+          <form onSubmit={handleRegister} className="bg-white p-6 rounded shadow-md">
+            <div className="grid grid-cols-1 gap-4">
+              <input
+                type="text"
+                placeholder="使用者名稱"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="border p-2 rounded w-full"
+                required
+              />
+              <input
+                type="password"
+                placeholder="密碼"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="border p-2 rounded w-full"
+                required
+              />
+              <input
+                type="password"
+                placeholder="確認密碼"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="border p-2 rounded w-full"
+                required
+              />
+              {registerError && <p className="text-red-500">{registerError}</p>}
+            </div>
+            <button type="submit" className="mt-4 bg-green-500 text-white p-2 rounded w-full">
+              註冊
+            </button>
+            <p className="mt-2 text-center">
+              已有帳號？{' '}
+              <a href="/login" className="text-blue-500 hover:underline">
+                前往登入
+              </a>
+            </p>
+          </form>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<RegisterPage />);
+  </script>
+</body>
+</html>
